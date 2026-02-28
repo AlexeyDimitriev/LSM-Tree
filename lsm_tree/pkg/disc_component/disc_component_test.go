@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"github.com/stretchr/testify/assert"
 
-	"BIS/lsm_tree/internal/types"
-	"BIS/lsm_tree/internal/memory_component"
+	"BIS/lsm_tree/pkg/types"
+	"BIS/lsm_tree/pkg/memory_component"
 )
 
 func TestOpenDiscComponent(t *testing.T) {

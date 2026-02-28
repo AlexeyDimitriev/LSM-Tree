@@ -5,9 +5,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"BIS/lsm_tree/internal/disc_component"
-	"BIS/lsm_tree/internal/memory_component"
-	"BIS/lsm_tree/internal/types"
+	"BIS/lsm_tree/pkg/disc_component"
+	"BIS/lsm_tree/pkg/memory_component"
+	"BIS/lsm_tree/pkg/types"
 )
 
 type Tree struct {

@@ -3,8 +3,8 @@ package tree
 import (
 	"fmt"
 
-	"BIS/lsm_tree/internal/types"
-	"BIS/lsm_tree/internal/disc_component"
+	"BIS/lsm_tree/pkg/types"
+	"BIS/lsm_tree/pkg/disc_component"
 )
 
 type Level struct {

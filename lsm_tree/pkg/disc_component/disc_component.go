@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"BIS/lsm_tree/internal/iterator"
-	"BIS/lsm_tree/internal/types"
+	"BIS/lsm_tree/pkg/iterator"
+	"BIS/lsm_tree/pkg/types"
 )
 
 type DiscComponent struct {

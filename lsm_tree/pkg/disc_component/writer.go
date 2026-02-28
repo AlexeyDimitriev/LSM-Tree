@@ -4,9 +4,9 @@ import (
 	"os"
 	"encoding/binary"
 
-	"BIS/lsm_tree/internal/types"
-	"BIS/lsm_tree/internal/iterator"
-	"BIS/lsm_tree/internal/memory_component"
+	"BIS/lsm_tree/pkg/types"
+	"BIS/lsm_tree/pkg/iterator"
+	"BIS/lsm_tree/pkg/memory_component"
 )
 
 type Writer struct {

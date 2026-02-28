@@ -1,7 +1,7 @@
 package memorycomponent
 
 import (
-	"BIS/lsm_tree/internal/types"
+	"BIS/lsm_tree/pkg/types"
 )
 
 type mapIterator struct {

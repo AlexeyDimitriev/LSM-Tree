@@ -8,6 +8,7 @@ build:
 
 .PHONY: test
 test:
+	go clean -testcache
 	go test -v ./...
 
 .PHONY: bench

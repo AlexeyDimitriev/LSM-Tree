@@ -4,7 +4,7 @@ import (
 	"io"
 	"encoding/binary"
 
-	"BIS/lsm_tree/internal/types"
+	"BIS/lsm_tree/pkg/types"
 )
 
 // format of disc component

@@ -5,7 +5,7 @@ import (
 	"testing"
     "math/rand"
 
-	"BIS/lsm_tree/internal/tree"
+	"BIS/lsm_tree/pkg/tree"
 )
 
 func BenchmarkTreeAdd(b *testing.B) {

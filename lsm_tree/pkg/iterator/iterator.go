@@ -1,7 +1,7 @@
 package iterator
 
 import (
-	"BIS/lsm_tree/internal/types"
+	"BIS/lsm_tree/pkg/types"
 )
 
 type Iterator interface {

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"github.com/stretchr/testify/assert"
 
-	"BIS/lsm_tree/internal/types"
+	"BIS/lsm_tree/pkg/types"
 )
 
 func TestEncodeDecode(t *testing.T) {

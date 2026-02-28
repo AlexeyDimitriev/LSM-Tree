@@ -3,8 +3,8 @@ package memorycomponent
 import (
 	"github.com/tidwall/btree"
 
-	"BIS/lsm_tree/internal/types"
-	"BIS/lsm_tree/internal/iterator"
+	"BIS/lsm_tree/pkg/types"
+	"BIS/lsm_tree/pkg/iterator"
 )
 
 type MapComponent struct {
