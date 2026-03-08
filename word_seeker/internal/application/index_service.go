@@ -21,6 +21,13 @@ func NewIndexService(dir string, lang string) *IndexService {
 	}
 }
 
+func NewIndexServiceWithoutStemming(dir string, lang string) *IndexService {
+	return &IndexService{
+		Storage: infrastructure.NewIndexStorage(dir),
+		Tokenizer: domain.NewTokenizerWithoutStemming(lang),
+	}
+}
+
 func OpenIndexService(dir string) *IndexService {
 	content, err := os.ReadFile(filepath.Join(dir, "language.txt"))
 	if err != nil {
@@ -32,6 +39,20 @@ func OpenIndexService(dir string) *IndexService {
 	return &IndexService{
 		Storage: infrastructure.OpenIndexStorage(dir),
 		Tokenizer: domain.NewTokenizer(language),
+	}
+}
+
+func OpenIndexServiceWithoutStemming(dir string) *IndexService {
+	content, err := os.ReadFile(filepath.Join(dir, "language.txt"))
+	if err != nil {
+		return nil
+	}
+
+	language := string(content)
+
+	return &IndexService{
+		Storage: infrastructure.OpenIndexStorage(dir),
+		Tokenizer: domain.NewTokenizerWithoutStemming(language),
 	}
 }
 
@@ -52,7 +73,7 @@ func (service *IndexService) Close() {
 	service.Storage.Close()
 }
 
-func (service *IndexService) AddDocument(path string) error {
+func (service *IndexService) AddDocument(path string, tags ...string) error {
 	doc_id, ok := service.Storage.DocumentDictionary.InsertPath(path)
 	if !ok {
 		return fmt.Errorf("Error with adding document to dictionary.")
@@ -91,6 +112,29 @@ func (service *IndexService) AddDocument(path string) error {
     if err := scanner.Err(); err != nil {
         return err
     }
+
+	for _, tag := range tags {
+		tokenized := service.Tokenizer.Tokenize(tag)
+		if len(tokenized) == 0 {
+			continue
+		}
+
+		raw_word := tokenized[0]
+        word, ok := service.Storage.WordDictionary.GetId(raw_word)
+		if !ok {
+			service.Storage.WordDictionary.InsertWord(raw_word)
+			word, _ = service.Storage.WordDictionary.GetId(raw_word)
+		}
+
+		data := service.Storage.BMStorage.Get(word)
+
+		if data == nil {
+			data = domain.NewBitmap()
+		}
+		data.Data.Add(uint32(doc_id))
+
+		service.Storage.BMStorage.Put(word, data)
+	}
 
 	return nil
 }

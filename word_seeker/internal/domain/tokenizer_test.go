@@ -26,3 +26,13 @@ func TestTokenizerTokenize(t *testing.T) {
 	assert.Contains(t, res, "stop")
 	assert.Contains(t, res, "car")
 }
+
+func TestTokenizerWithoutStemming(t *testing.T) {
+	tknzr := domain.NewTokenizerWithoutStemming("english")
+	assert.Equal(t, "english", tknzr.GetLanguage())
+	res := tknzr.Tokenize("I stopped my car.")
+	assert.Contains(t, res, "i")
+	assert.Contains(t, res, "my")
+	assert.Contains(t, res, "stopped")
+	assert.Contains(t, res, "car")
+}

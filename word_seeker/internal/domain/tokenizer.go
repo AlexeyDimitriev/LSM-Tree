@@ -6,17 +6,28 @@ import (
 	"unicode"
 
 	"github.com/kljensen/snowball"
+	// "golang.org/x/text/language"
 )
 
 type Tokenizer struct {
 	language string
 	word_regexp *regexp.Regexp
+	need_stem bool
 }
 
 func NewTokenizer(language string) *Tokenizer {
 	return &Tokenizer{
+		language: language,
+		word_regexp: regexp.MustCompile(`[\$\p{L}\p{N}]+`),
+		need_stem: true,
+	}
+}
+
+func NewTokenizerWithoutStemming(language string) *Tokenizer {
+	return &Tokenizer{
 		language:  language,
-		word_regexp: regexp.MustCompile(`[\p{L}\p{N}]+`),
+		word_regexp: regexp.MustCompile(`[\$\p{L}\p{N}]+`),
+		need_stem: false,
 	}
 }
 
@@ -29,20 +40,26 @@ func (t *Tokenizer) Tokenize(text string) []string {
 
 	for _, token := range rawTokens {
 		token = strings.TrimFunc(token, func(r rune) bool {
-			return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+			return r != '$' && !unicode.IsLetter(r) && !unicode.IsNumber(r)
 		})
 
 		if token == "" {
 			continue
 		}
 
-		if _, ok := StopWords[t.language][token]; ok {
-			continue
+		if t.need_stem {
+			if _, ok := StopWords[t.language][token]; ok {
+				continue
+			}
 		}
+		
+		stemmed := token
 
-		stemmed := t.Stem(token)
-		if stemmed == "" {
-			continue
+		if t.need_stem {
+			stemmed = t.Stem(token)
+			if stemmed == "" {
+				continue
+			}
 		}
 
 		res = append(res, stemmed)
