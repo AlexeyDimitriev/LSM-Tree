@@ -35,6 +35,18 @@ func (s *BitmapStorage) Get(key string) *domain.Bitmap {
 	return domain.GetBitmap(val)
 }
 
+func (s *BitmapStorage) GetRange(from string, to string) *domain.Bitmap {
+	vals := s.Data.GetRange(from, to)
+
+	res := domain.NewBitmap()
+	for _, val := range vals {
+		bm := domain.GetBitmap(val)
+		res = res.Or(bm)
+	}
+
+	return res
+}
+
 func (s *BitmapStorage) Put(key string, b *domain.Bitmap) error {
 	content, err := b.ToBytes()
 	if err != nil {

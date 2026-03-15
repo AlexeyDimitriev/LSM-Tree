@@ -92,3 +92,17 @@ func TestParseQueryEmpty(t *testing.T) {
 	assert.Error(t, err)
 	assert.Nil(t, node)
 }
+
+func TestParseQueryDate(t *testing.T) {
+	tokens := domain.Tokenize("@created:[2025-01-01 TO 2026-01-01] AND @valid:[2024-03-15 TO 2025-11-08]")
+	created_token := domain.Tokenize("@created:")
+	valid_token := domain.Tokenize("@valid:")
+
+	assert.Len(t, tokens, 13)
+	assert.Equal(t, created_token[0].Typ, tokens[0].Typ)
+	assert.Equal(t, "2025-01-01", tokens[2].Val)
+	assert.Equal(t, "2026-01-01", tokens[4].Val)
+	assert.Equal(t, valid_token[0].Typ, tokens[7].Typ)
+	assert.Equal(t, "2024-03-15", tokens[9].Val)
+	assert.Equal(t, "2025-11-08", tokens[11].Val)
+}

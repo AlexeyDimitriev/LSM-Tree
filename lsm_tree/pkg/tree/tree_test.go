@@ -73,6 +73,7 @@ func TestTreeGetRange(t *testing.T) {
 	t1.Close()
 
 	t2 := OpenTree(dir)
+
 	res := t2.GetRange("", "")
 	assert.Equal(t, 1000, len(res))
 	for k, v := range(res) {
@@ -82,5 +83,16 @@ func TestTreeGetRange(t *testing.T) {
 		assert.GreaterOrEqual(t, k_int, 0)
 		assert.Equal(t, []byte{'h', 'a', 'h', 'a'}, v)
 	}
+
+	res = t2.GetRange("990", "999")
+	assert.Equal(t, 9, len(res))
+	for k, v := range(res) {
+		k_int, err := strconv.Atoi(k)
+		assert.NoError(t, err)
+		assert.LessOrEqual(t, k_int, 998)
+		assert.GreaterOrEqual(t, k_int, 990)
+		assert.Equal(t, []byte{'h', 'a', 'h', 'a'}, v)
+	}
+
 	t2.Close()
 }

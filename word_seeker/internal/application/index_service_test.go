@@ -8,7 +8,7 @@ import (
 	"BIS/word_seeker/internal/application"
 )
 
-func TestIndexService_FullFlow(t *testing.T) {
+func TestIndexServiceFullFlow(t *testing.T) {
 	dir := t.TempDir()
 
 	doc1_path := filepath.Join(dir, "doc1.txt")
@@ -22,8 +22,8 @@ func TestIndexService_FullFlow(t *testing.T) {
 
 	service := application.NewIndexService(dir, "english")
 
-	assert.NoError(t, service.AddDocument(doc1_path))
-	assert.NoError(t, service.AddDocument(doc2_path))
+	assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+	assert.NoError(t, service.AddDocument(doc2_path, "", ""))
 
 	t.Run("Single term", func(t *testing.T) {
 		results, err := service.Search("apple")
@@ -64,7 +64,7 @@ func TestIndexService_FullFlow(t *testing.T) {
 	service.Close()
 }
 
-func TestIndexService_Persistence(t *testing.T) {
+func TestIndexServicePersistence(t *testing.T) {
 	dir := t.TempDir()
 
 	doc_path := filepath.Join(dir, "doc.txt")
@@ -72,7 +72,7 @@ func TestIndexService_Persistence(t *testing.T) {
 	assert.NoError(t, err)
 
 	service := application.NewIndexService(dir, "english")
-	assert.NoError(t, service.AddDocument(doc_path))
+	assert.NoError(t, service.AddDocument(doc_path, "", ""))
 	service.Close()
 
 	restored := application.OpenIndexService(dir)
@@ -81,4 +81,39 @@ func TestIndexService_Persistence(t *testing.T) {
 	results, err := restored.Search("apple")
 	assert.NoError(t, err)
 	assert.ElementsMatch(t, []string{doc_path}, results)
+}
+
+func TestIndexServiceDate(t *testing.T) {
+	dir := t.TempDir()
+
+	doc1_path := filepath.Join(dir, "doc1.txt")
+	doc2_path := filepath.Join(dir, "doc2.txt")
+	doc3_path := filepath.Join(dir, "doc3.txt")
+
+	err := os.WriteFile(doc1_path, []byte("apple tree night"), 0644)
+	assert.NoError(t, err)
+
+	err = os.WriteFile(doc2_path, []byte("apple sun"), 0644)
+	assert.NoError(t, err)
+
+	err = os.WriteFile(doc3_path, []byte("night rose star"), 0644)
+	assert.NoError(t, err)
+
+	service := application.NewIndexService(dir, "english")
+
+	assert.NoError(t, service.AddDocument(doc1_path, "2026-01-01", "2026-02-21"))
+	assert.NoError(t, service.AddDocument(doc2_path, "2026-01-15", ""))
+	assert.NoError(t, service.AddDocument(doc3_path, "2026-01-15", "2026-02-07"))
+
+	t.Run("Test created", func(t *testing.T) {
+		results, err := service.Search("@created:[2026-01-15 TO 2026-03-01]")
+		assert.NoError(t, err)
+		assert.ElementsMatch(t, []string{doc2_path, doc3_path}, results)
+	})
+
+	t.Run("Test valid", func(t *testing.T) {
+		results, err := service.Search("@valid:[2026-02-03 TO 2026-02-07]")
+		assert.NoError(t, err)
+		assert.ElementsMatch(t, []string{doc1_path, doc2_path, doc3_path}, results)
+	})
 }

@@ -52,7 +52,7 @@ func (service *IndexService) Close() {
 	service.Storage.Close()
 }
 
-func (service *IndexService) AddDocument(path string) error {
+func (service *IndexService) AddDocument(path string, created_date string, deleted_date string) error {
 	doc_id, ok := service.Storage.DocumentDictionary.InsertPath(path)
 	if !ok {
 		return fmt.Errorf("Error with adding document to dictionary.")
@@ -91,6 +91,45 @@ func (service *IndexService) AddDocument(path string) error {
     if err := scanner.Err(); err != nil {
         return err
     }
+
+	if created_date != "" {
+		raw_word := "@created:" + created_date
+
+		fmt.Println(path, raw_word, doc_id)
+
+		data := service.Storage.BMStorage.Get(raw_word)
+
+		if data == nil {
+			data = domain.NewBitmap()
+		}
+		data.Data.Add(uint32(doc_id))
+
+		service.Storage.BMStorage.Put(raw_word, data)
+	}
+
+	if deleted_date != "" {
+		raw_word := "@deleted:" + created_date
+
+		data := service.Storage.BMStorage.Get(raw_word)
+
+		if data == nil {
+			data = domain.NewBitmap()
+		}
+		data.Data.Add(uint32(doc_id))
+
+		service.Storage.BMStorage.Put(raw_word, data)
+	} else {
+		raw_word := "@deleted:INF"
+
+		data := service.Storage.BMStorage.Get(raw_word)
+
+		if data == nil {
+			data = domain.NewBitmap()
+		}
+		data.Data.Add(uint32(doc_id))
+
+		service.Storage.BMStorage.Put(raw_word, data)
+	}
 
 	return nil
 }

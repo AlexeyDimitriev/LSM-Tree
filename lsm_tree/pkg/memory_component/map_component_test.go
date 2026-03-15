@@ -132,10 +132,14 @@ func TestIteratorMapComponent(t *testing.T) {
 
 	component.Put("key1", types.Content{[]byte{'v', 'a', 'l'}, false})
 	component.Put("key2", types.Content{[]byte{'v', 'a', 'l'}, false})
+	component.Put("key3", types.Content{[]byte{'v', 'a', 'l'}, false})
 
-	it := component.Iterator("key1", "key2")
+	it := component.Iterator("key1", "key3")
 	assert.Equal(t, it.Valid(), true)
 	assert.Equal(t, it.Key(), "key1")
+	assert.Equal(t, it.Content(), types.Content{[]byte{'v', 'a', 'l'}, false})
+	it.Next()
+	assert.Equal(t, it.Key(), "key2")
 	assert.Equal(t, it.Content(), types.Content{[]byte{'v', 'a', 'l'}, false})
 
 	it.Next()

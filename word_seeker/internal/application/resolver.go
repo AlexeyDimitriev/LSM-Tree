@@ -1,6 +1,7 @@
 package application
 
 import (
+	"fmt"
 	"BIS/word_seeker/internal/domain"
 )
 
@@ -31,4 +32,21 @@ func(r Resolver) Resolve(term string) *domain.Bitmap {
 
 func (r Resolver) GetMaxDocId() int {
 	return r.max_doc_id
+}
+
+func (r Resolver) ResolveDateValidInDiapasone(from string, to string) *domain.Bitmap {
+	return r.service.Storage.BMStorage.GetRange("@deleted:" + from + "_", "@deleted:INFINITY").Or(
+		r.service.Storage.BMStorage.GetRange("@created:1970-01-01", "@created:" + to + "_"),
+	)
+}
+
+func (r Resolver) ResolveDateCreatedInDiapasone(from string, to string) *domain.Bitmap {
+	start_date := fmt.Sprintf("@created:%s", from)
+	end_date := fmt.Sprintf("@created:%s", to)
+
+	fmt.Println(start_date, end_date)
+
+	res_data := r.service.Storage.BMStorage.GetRange(start_date, end_date)
+
+	return res_data
 }
