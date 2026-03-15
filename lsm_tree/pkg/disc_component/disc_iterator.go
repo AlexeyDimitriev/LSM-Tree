@@ -27,7 +27,7 @@ func NewDiscIterator(component *DiscComponent, file *os.File, from types.Key, to
 		return nil
 	}
 
-	return &DiscIterator{
+	it := &DiscIterator{
 		File: file,
 		To: to,
 		Indices: component.Indices,
@@ -35,6 +35,12 @@ func NewDiscIterator(component *DiscComponent, file *os.File, from types.Key, to
 		key: k,
 		content: c,
 	}
+
+	if k < from {
+		it.Next()
+	}
+
+	return it
 }
 
 func (it *DiscIterator) Key() types.Key {
