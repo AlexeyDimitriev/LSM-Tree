@@ -116,4 +116,10 @@ func TestIndexServiceDate(t *testing.T) {
 		assert.NoError(t, err)
 		assert.ElementsMatch(t, []string{doc1_path, doc2_path, doc3_path}, results)
 	})
+
+	t.Run("Test combined", func(t *testing.T) {
+		results, err := service.Search("@valid:[2026-02-03 TO 2026-02-07] AND night")
+		assert.NoError(t, err)
+		assert.ElementsMatch(t, []string{doc1_path, doc3_path}, results)
+	})
 }
