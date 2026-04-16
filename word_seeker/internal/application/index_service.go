@@ -194,12 +194,13 @@ func (service *IndexService) SearchByPhrase(phrase string) ([]string, error) {
 		idx := service.Storage.PosStorage.Get(word_id)
 		
 		if pos == 0 {
-			for doc_id, _ := range idx.Data {
+			for doc_id := range idx.Data {
 				doc_ids[doc_id] = true
 			}
 
 			last_idx = idx
 		} else {
+			temp_idx := domain.NewPositionalIndex(word_id)
 			for doc_id, has := range doc_ids {
 				if !has {
 					continue
@@ -213,7 +214,7 @@ func (service *IndexService) SearchByPhrase(phrase string) ([]string, error) {
 
 					if idx.Data[doc_id][pos + 1] {
 						found = true
-						break
+						temp_idx.Add(doc_id, pos + 1)
 					}
 				}
 
@@ -221,6 +222,7 @@ func (service *IndexService) SearchByPhrase(phrase string) ([]string, error) {
 					doc_ids[doc_id] = false
 				}
 			}
+			last_idx = temp_idx
 		}
 	}
 
