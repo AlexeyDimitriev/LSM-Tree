@@ -1,9 +1,11 @@
 package infrastructure_test
 
 import (
-	"testing"
-	"github.com/stretchr/testify/assert"
+	"BIS/word_seeker/internal/domain"
 	"BIS/word_seeker/internal/infrastructure"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestIndexStorage(t *testing.T) {
@@ -21,6 +23,13 @@ func TestIndexStorage(t *testing.T) {
 	assert.True(t, ok)
 	s.BMStorage.Put(word_id, bitmap(id))
 
+	posIdx := domain.NewPositionalIndex(word_id)
+	posIdx.Add(id, 1)
+	s.PosStorage.Put(
+		word_id,
+		posIdx,
+	)
+
 	s.Close()
 
 	restored := infrastructure.OpenIndexStorage(dir)
@@ -31,9 +40,16 @@ func TestIndexStorage(t *testing.T) {
 	word_bm := restored.BMStorage.Get(word_id)
 	assert.NotNil(t, word_bm)
 
+	posIdx = restored.PosStorage.Get(word_id)
+	assert.NotNil(t, posIdx)
+	assert.Len(t, posIdx.Data, 1)
+
 	doc_ids := word_bm.GetDocIds()
 	assert.Len(t, doc_ids, 1)
 	id = doc_ids[0]
+
+	assert.Len(t, posIdx.Data[id], 1)
+	assert.Equal(t, posIdx.Data[id][1], true)
 
 	doc_path, ok := restored.DocumentDictionary.GetPath(id)
 	assert.True(t, ok)

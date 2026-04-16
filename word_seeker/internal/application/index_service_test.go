@@ -123,3 +123,68 @@ func TestIndexServiceDate(t *testing.T) {
 		assert.ElementsMatch(t, []string{doc1_path, doc3_path}, results)
 	})
 }
+
+func TestIndexServicePhraseSearch(t *testing.T) {
+    dir := t.TempDir()
+    
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    doc2_path := filepath.Join(dir, "doc2.txt")
+    doc3_path := filepath.Join(dir, "doc3.txt")
+    doc4_path := filepath.Join(dir, "doc4.txt")
+
+    err := os.WriteFile(doc1_path, []byte("apple tree night"), 0644)
+    assert.NoError(t, err)
+
+    err = os.WriteFile(doc2_path, []byte("tree apple sun"), 0644)
+    assert.NoError(t, err)
+
+    err = os.WriteFile(doc3_path, []byte("apple and tree"), 0644)
+    assert.NoError(t, err)
+
+    err = os.WriteFile(doc4_path, []byte("apple tree apple"), 0644)
+    assert.NoError(t, err)
+    
+    service := application.NewIndexService(dir, "english")
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc3_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc4_path, "", ""))
+    
+    defer service.Close()
+
+    t.Run("Exact phrase match", func(t *testing.T) {
+        results, err := service.SearchByPhrase("apple tree")
+        assert.NoError(t, err)
+        assert.ElementsMatch(t, []string{doc1_path, doc4_path}, results)
+    })
+
+    t.Run("Phrase at end of document", func(t *testing.T) {
+        results, err := service.SearchByPhrase("tree night")
+        assert.NoError(t, err)
+        assert.ElementsMatch(t, []string{doc1_path}, results)
+    })
+
+    t.Run("Phrase not found", func(t *testing.T) {
+        results, err := service.SearchByPhrase("sun apple")
+        assert.NoError(t, err)
+        assert.Empty(t, results)
+    })
+
+    t.Run("Single word phrase", func(t *testing.T) {
+        results, err := service.SearchByPhrase("apple")
+        assert.NoError(t, err)
+        assert.ElementsMatch(t, []string{doc1_path, doc2_path, doc3_path, doc4_path}, results)
+    })
+
+    t.Run("Phrase with tokenization", func(t *testing.T) {
+        results, err := service.SearchByPhrase("APPLE TREE")
+        assert.NoError(t, err)
+        assert.ElementsMatch(t, []string{doc1_path, doc4_path}, results)
+    })
+
+    t.Run("Non-existent phrase", func(t *testing.T) {
+        results, err := service.SearchByPhrase("banana orange")
+        assert.NoError(t, err)
+        assert.Empty(t, results)
+    })
+}

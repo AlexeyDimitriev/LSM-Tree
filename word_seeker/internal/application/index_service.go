@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 type IndexService struct {
@@ -66,7 +67,9 @@ func (service *IndexService) AddDocument(path string, created_date string, delet
     scanner := bufio.NewScanner(file)
     scanner.Split(bufio.ScanWords)
 
+	pos := -1
     for scanner.Scan() {
+		pos++
 		tokenized := service.Tokenizer.Tokenize(scanner.Text())
 		if len(tokenized) == 0 {
 			continue
@@ -80,13 +83,21 @@ func (service *IndexService) AddDocument(path string, created_date string, delet
 		}
 
 		data := service.Storage.BMStorage.Get(word)
-
 		if data == nil {
 			data = domain.NewBitmap()
 		}
 		data.Data.Add(uint32(doc_id))
-
 		service.Storage.BMStorage.Put(word, data)
+
+		posIdx := service.Storage.PosStorage.Get(word)
+		if posIdx == nil {
+			posIdx = domain.NewPositionalIndex(word)
+		}
+		err = posIdx.Add(doc_id, pos)
+		if err != nil {
+			continue
+		}
+		service.Storage.PosStorage.Put(word, posIdx)
     }
     if err := scanner.Err(); err != nil {
         return err
@@ -154,6 +165,72 @@ func (service *IndexService) Search(query string) ([]string, error) {
 		doc_id := it.Next()
 
 		path, ok := service.Storage.DocumentDictionary.GetPath(int(doc_id))
+		if ok {
+			results = append(results, path)
+		}
+	}
+
+	return results, nil
+}
+
+func (service *IndexService) SearchByPhrase(phrase string) ([]string, error) {
+	words := strings.Split(phrase, " ")
+	pos := -1
+	last_idx := &domain.PositionalIndex{}
+	doc_ids := make(map[int]bool, 0)
+	for _, word := range words {
+		pos++
+		tokenized := service.Tokenizer.Tokenize(word)
+		if len(tokenized) == 0 {
+			continue
+		}
+
+		raw_word := tokenized[0]
+        word_id, ok := service.Storage.WordDictionary.GetId(raw_word)
+		if !ok {
+			return []string{}, nil
+		}
+
+		idx := service.Storage.PosStorage.Get(word_id)
+		
+		if pos == 0 {
+			for doc_id, _ := range idx.Data {
+				doc_ids[doc_id] = true
+			}
+
+			last_idx = idx
+		} else {
+			for doc_id, has := range doc_ids {
+				if !has {
+					continue
+				}
+				found := false
+
+				for pos, has := range last_idx.Data[doc_id] {
+					if !has {
+						continue
+					}
+
+					if idx.Data[doc_id][pos + 1] {
+						found = true
+						break
+					}
+				}
+
+				if !found {
+					doc_ids[doc_id] = false
+				}
+			}
+		}
+	}
+
+	results := make([]string, 0)
+	for doc_id, has := range doc_ids {
+		if !has {
+			continue
+		}
+
+		path, ok := service.Storage.DocumentDictionary.GetPath(doc_id)
 		if ok {
 			results = append(results, path)
 		}
