@@ -1,8 +1,10 @@
 package application_test
 
 import (
+	"fmt"
 	"testing"
 	"os"
+	"strings"
 	"path/filepath"
 	"github.com/stretchr/testify/assert"
 	"BIS/word_seeker/internal/application"
@@ -187,4 +189,287 @@ func TestIndexServicePhraseSearch(t *testing.T) {
         assert.NoError(t, err)
         assert.Empty(t, results)
     })
+}
+
+func TestTFIDFRankingBasicTF(t *testing.T) {
+    dir := t.TempDir()
+    
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    err := os.WriteFile(doc1_path, []byte("apple tree night"), 0644)
+    assert.NoError(t, err)
+    
+    doc2_path := filepath.Join(dir, "doc2.txt")
+    err = os.WriteFile(doc2_path, []byte("apple apple apple sun"), 0644)
+    assert.NoError(t, err)
+    
+    doc3_path := filepath.Join(dir, "doc3.txt")
+    err = os.WriteFile(doc3_path, []byte("tree sun moon"), 0644)
+    assert.NoError(t, err)
+    
+    service := application.NewIndexService(dir, "english")
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc3_path, "", ""))
+    defer service.Close()
+    
+    results, err := service.GetRangeByTFIDF("apple", 10)
+    assert.NoError(t, err)
+    
+    assert.Len(t, results, 2)
+    assert.Equal(t, doc2_path, results[0])
+    assert.Equal(t, doc1_path, results[1])
+}
+
+func TestTFIDFRankingTFNormalization(t *testing.T) {
+    dir := t.TempDir()
+    
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    err := os.WriteFile(doc1_path, []byte("apple tree sun"), 0644)
+    assert.NoError(t, err)
+    
+    doc2_content := "apple " + strings.Repeat("hehe ", 98) + "word"
+    doc2_path := filepath.Join(dir, "doc2.txt")
+    err = os.WriteFile(doc2_path, []byte(doc2_content), 0644)
+    assert.NoError(t, err)
+
+	doc3_content := strings.Repeat("hehe ", 98) + "word"
+    doc3_path := filepath.Join(dir, "doc3.txt")
+    err = os.WriteFile(doc3_path, []byte(doc3_content), 0644)
+    assert.NoError(t, err)
+    
+    service := application.NewIndexService(dir, "english")
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+	assert.NoError(t, service.AddDocument(doc3_path, "", ""))
+    defer service.Close()
+    
+    results, err := service.GetRangeByTFIDF("apple", 10)
+    assert.NoError(t, err)
+    
+    assert.Len(t, results, 2)
+    assert.Equal(t, doc1_path, results[0])
+    assert.Equal(t, doc2_path, results[1])
+}
+
+func TestTFIDFRankingIDFEffect(t *testing.T) {
+    dir := t.TempDir()
+
+    for i := 0; i < 50; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("common_%d.txt", i))
+        content := fmt.Sprintf("common word %d", i)
+        err := os.WriteFile(path, []byte(content), 0644)
+        assert.NoError(t, err)
+        
+        service := application.NewIndexService(dir, "english")
+        assert.NoError(t, service.AddDocument(path, "", ""))
+        service.Close()
+    }
+
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    err := os.WriteFile(doc1_path, []byte("common rare apple"), 0644)
+    assert.NoError(t, err)
+
+    doc2_path := filepath.Join(dir, "doc2.txt")
+    err = os.WriteFile(doc2_path, []byte("common common common"), 0644)
+    assert.NoError(t, err)
+    
+    service := application.NewIndexService(dir, "english")
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+    defer service.Close()
+
+    results, err := service.GetRangeByTFIDF("rare", 10)
+    assert.NoError(t, err)
+    assert.Contains(t, results, doc1_path)
+    
+    results, err = service.GetRangeByTFIDF("common", 10)
+    assert.NoError(t, err)
+    assert.Contains(t, results, doc1_path)
+    assert.Contains(t, results, doc2_path)
+}
+
+func TestTFIDFRankingMultiTermQuery(t *testing.T) {
+    dir := t.TempDir()
+
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    err := os.WriteFile(doc1_path, []byte("apple tree other words here"), 0644)
+    assert.NoError(t, err)
+
+    doc2_path := filepath.Join(dir, "doc2.txt")
+    err = os.WriteFile(doc2_path, []byte("apple apple tree tree sun"), 0644)
+    assert.NoError(t, err)
+
+    doc3_path := filepath.Join(dir, "doc3.txt")
+    err = os.WriteFile(doc3_path, []byte("apple sun moon"), 0644)
+    assert.NoError(t, err)
+    
+    service := application.NewIndexService(dir, "english")
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc3_path, "", ""))
+    defer service.Close()
+
+    results, err := service.GetRangeByTFIDF("apple tree", 10)
+    assert.NoError(t, err)
+
+    assert.Len(t, results, 3)
+    assert.Equal(t, doc2_path, results[0])
+
+    assert.Equal(t, doc1_path, results[1])
+    assert.Equal(t, doc3_path, results[2])
+}
+
+func TestTFIDFRankingTopKLimit(t *testing.T) {
+    dir := t.TempDir()
+
+    paths := make([]string, 15)
+    for i := 0; i < 10; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("doc%d.txt", i))
+        content := strings.Repeat("apple ", i+1) + "hehe"
+        err := os.WriteFile(path, []byte(content), 0644)
+        assert.NoError(t, err)
+        paths[i] = path
+    }
+
+	for i := 10; i < 15; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("doc%d.txt", i))
+        content := strings.Repeat("hehe ", 42)
+        err := os.WriteFile(path, []byte(content), 0644)
+        assert.NoError(t, err)
+        paths[i] = path
+    }
+    
+    service := application.NewIndexService(dir, "english")
+    for _, path := range paths {
+        assert.NoError(t, service.AddDocument(path, "", ""))
+    }
+    defer service.Close()
+
+    results, err := service.GetRangeByTFIDF("apple", 3)
+    assert.NoError(t, err)
+
+    assert.Len(t, results, 3)
+    
+    assert.Equal(t, paths[9], results[0])
+    assert.Equal(t, paths[8], results[1])
+    assert.Equal(t, paths[7], results[2])
+}
+
+func TestTFIDFRankingTieredSearch(t *testing.T) {
+    dir := t.TempDir()
+    service := application.NewIndexService(dir, "english")
+    
+    paths := make([]string, 0)
+
+    for i := 0; i < 10; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("tier1_%d.txt", i))
+        content := strings.Repeat("apple ", 10-i) + strings.Repeat("unique ", 5)
+        err := os.WriteFile(path, []byte(content), 0644)
+        assert.NoError(t, err)
+        assert.NoError(t, service.AddDocument(path, "", ""))
+        paths = append(paths, path)
+    }
+
+    for i := 0; i < 20; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("tier2_%d.txt", i))
+        content := strings.Repeat("apple ", 3) + strings.Repeat("unique ", 50)
+        err := os.WriteFile(path, []byte(content), 0644)
+        assert.NoError(t, err)
+        assert.NoError(t, service.AddDocument(path, "", ""))
+        paths = append(paths, path)
+    }
+
+    for i := 0; i < 10; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("no_apple_%d.txt", i))
+        content := strings.Repeat("unique ", 100)
+        err := os.WriteFile(path, []byte(content), 0644)
+        assert.NoError(t, err)
+        assert.NoError(t, service.AddDocument(path, "", ""))
+        paths = append(paths, path)
+    }
+    
+    defer service.Close()
+
+    results, err := service.GetRangeByTFIDF("apple", 5)
+    assert.NoError(t, err)
+    assert.Len(t, results, 5)
+    
+    for _, path := range results {
+        assert.Contains(t, path, "tier1_")
+    }
+    
+    results, err = service.GetRangeByTFIDF("apple", 25)
+    assert.NoError(t, err)
+    assert.Len(t, results, 25)
+    
+    tier1Count := 0
+    tier2Count := 0
+    for _, path := range results {
+        if strings.Contains(path, "tier1_") {
+            tier1Count++
+        } else if strings.Contains(path, "tier2_") {
+            tier2Count++
+        }
+    }
+    
+    assert.Equal(t, 10, tier1Count)
+    assert.Equal(t, 15, tier2Count)
+    
+    for _, path := range results {
+        assert.NotContains(t, path, "no_apple_")
+    }
+}
+
+func TestTFIDFRankingEdgeCases(t *testing.T) {
+    dir := t.TempDir()
+    service := application.NewIndexService(dir, "english")
+    
+    doc_path := filepath.Join(dir, "doc.txt")
+    err := os.WriteFile(doc_path, []byte("apple tree"), 0644)
+    assert.NoError(t, err)
+    assert.NoError(t, service.AddDocument(doc_path, "", ""))
+    defer service.Close()
+    
+    results, err := service.GetRangeByTFIDF("", 10)
+    assert.NoError(t, err)
+    assert.Empty(t, results)
+    
+    results, err = service.GetRangeByTFIDF("nonexistent", 10)
+    assert.NoError(t, err)
+    assert.Empty(t, results)
+    
+    results, err = service.GetRangeByTFIDF("apple nonexistent", 10)
+    assert.NoError(t, err)
+    assert.Contains(t, results, doc_path)
+}
+
+func TestTFIDFRankingPersistence(t *testing.T) {
+    dir := t.TempDir()
+    
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    doc2_path := filepath.Join(dir, "doc2.txt")
+	doc3_path := filepath.Join(dir, "doc3.txt")
+    
+    err := os.WriteFile(doc1_path, []byte("apple apple tree"), 0644)
+    assert.NoError(t, err)
+    err = os.WriteFile(doc2_path, []byte("apple sun"), 0644)
+    assert.NoError(t, err)
+	err = os.WriteFile(doc3_path, []byte("sunset"), 0644)
+    assert.NoError(t, err)
+    
+    service := application.NewIndexService(dir, "english")
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+	assert.NoError(t, service.AddDocument(doc3_path, "", ""))
+    service.Close()
+    
+    restored := application.OpenIndexService(dir)
+    assert.NotNil(t, restored)
+    defer restored.Close()
+    
+    results, err := restored.GetRangeByTFIDF("apple", 10)
+    assert.NoError(t, err)
+    assert.Len(t, results, 2)
+    assert.Equal(t, doc1_path, results[0])
+    assert.Equal(t, doc2_path, results[1])
 }

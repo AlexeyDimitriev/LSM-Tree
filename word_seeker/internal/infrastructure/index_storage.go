@@ -10,6 +10,7 @@ type IndexStorage struct {
 	DocumentDictionary *domain.DocDict
 	BMStorage *BitmapStorage
 	PosStorage *PositionalStorage
+	ChampStorage *ChampionStorage
 }
 
 func NewIndexStorage(dir string) *IndexStorage {
@@ -19,6 +20,7 @@ func NewIndexStorage(dir string) *IndexStorage {
 		DocumentDictionary: domain.NewDocDict(),
 		BMStorage: NewBitmapStorage(dir),
 		PosStorage: NewPositionalStorage(dir),
+		ChampStorage: NewChampionStorage(dir),
 	}
 }
 
@@ -29,6 +31,7 @@ func OpenIndexStorage(dir string) *IndexStorage {
 		DocumentDictionary: domain.OpenDocDict(dir),
 		BMStorage: OpenBitmapStorage(dir),
 		PosStorage: OpenPositionalStorage(dir),
+		ChampStorage: OpenChampionStorage(dir),
 	}
 }
 
@@ -45,5 +48,6 @@ func (storage *IndexStorage) Close() error {
 
 	storage.BMStorage.Close()
 	storage.PosStorage.Close()
+	storage.ChampStorage.Close()
 	return nil
 }

@@ -30,6 +30,19 @@ func TestIndexStorage(t *testing.T) {
 		posIdx,
 	)
 
+	champList := domain.NewChampionList(word_id, 0)
+	champList.Add(id, 7.2)
+	s.ChampStorage.Put(word_id, 0, champList)
+	champList = domain.NewChampionList(word_id, 1)
+	champList.Add(id, 7.2)
+	s.ChampStorage.Put(word_id, 1, champList)
+	champList = domain.NewChampionList(word_id, 2)
+	champList.Add(id, 7.2)
+	s.ChampStorage.Put(word_id, 2, champList)
+	champList = domain.NewChampionList(word_id, 3)
+	champList.Add(id, 7.2)
+	s.ChampStorage.Put(word_id, 3, champList)
+
 	s.Close()
 
 	restored := infrastructure.OpenIndexStorage(dir)
@@ -54,4 +67,9 @@ func TestIndexStorage(t *testing.T) {
 	doc_path, ok := restored.DocumentDictionary.GetPath(id)
 	assert.True(t, ok)
 	assert.Equal(t, path, doc_path)
+
+	assert.Equal(t, champList.Data, restored.ChampStorage.Get(word_id, 0).Data)
+	assert.Equal(t, champList.Data, restored.ChampStorage.Get(word_id, 1).Data)
+	assert.Equal(t, champList.Data, restored.ChampStorage.Get(word_id, 2).Data)
+	assert.Equal(t, champList.Data, restored.ChampStorage.Get(word_id, 3).Data)
 }

@@ -22,18 +22,32 @@ func TestWordDictInsertGet(t *testing.T) {
 
 	id, ok := d.GetId("apple")
 	assert.True(t, ok)
+	cnt, err := d.GetDocsCount(id)
+	assert.NoError(t, err)
+	assert.Equal(t, 0, cnt)
 	word, ok := d.GetWord(id)
 	assert.True(t, ok)
 	assert.Equal(t, "apple", word)
 
 	id, ok = d.GetId("orange")
 	assert.True(t, ok)
+	cnt, err = d.GetDocsCount(id)
+	assert.NoError(t, err)
+	assert.Equal(t, 0, cnt)
 	word, ok = d.GetWord(id)
 	assert.True(t, ok)
 	assert.Equal(t, "orange", word)
 
 	_, ok = d.GetId("peas")
 	assert.False(t, ok)
+
+	id, ok = d.GetId("orange")
+	d.AddDocToWord(id)
+
+	assert.True(t, ok)
+	cnt, err = d.GetDocsCount(id)
+	assert.NoError(t, err)
+	assert.Equal(t, 1, cnt)
 }
 
 func TestWordDictFile(t *testing.T) {

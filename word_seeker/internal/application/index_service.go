@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"math"
 )
 
 type IndexService struct {
@@ -68,6 +69,8 @@ func (service *IndexService) AddDocument(path string, created_date string, delet
     scanner.Split(bufio.ScanWords)
 
 	pos := -1
+	cnt := 0
+	baseWordCount := make(map[string]int, 0)
     for scanner.Scan() {
 		pos++
 		tokenized := service.Tokenizer.Tokenize(scanner.Text())
@@ -95,13 +98,41 @@ func (service *IndexService) AddDocument(path string, created_date string, delet
 		}
 		err = posIdx.Add(doc_id, pos)
 		if err != nil {
+			fmt.Println("ERROR: ", err.Error())
 			continue
 		}
 		service.Storage.PosStorage.Put(word, posIdx)
+
+		_, ok = baseWordCount[word]
+		if !ok {
+			baseWordCount[word] = 0
+			service.Storage.WordDictionary.AddDocToWord(word)
+		}
+		baseWordCount[word]++
+
+		cnt++
     }
     if err := scanner.Err(); err != nil {
         return err
     }
+
+	service.Storage.DocumentDictionary.InsertLength(doc_id, cnt)
+
+	for word, wordCount := range baseWordCount {
+		for tier := 0; tier <= 3; tier++ {
+			list := service.Storage.ChampStorage.Get(word, tier)
+			if list == nil {
+				list = domain.NewChampionList(word, tier)
+			}
+
+			list.Add(
+				doc_id,
+				float32(wordCount) / float32(cnt),
+			)
+			// fmt.Println("ADD: ", doc_id, word, wordCount, cnt)
+			service.Storage.ChampStorage.Put(word, tier, list)
+		}
+	}
 
 	if created_date != "" {
 		raw_word := "@created:" + created_date
@@ -239,4 +270,103 @@ func (service *IndexService) SearchByPhrase(phrase string) ([]string, error) {
 	}
 
 	return results, nil
+}
+
+func (service *IndexService) getIDF(word_id string) float32 {
+	D := service.Storage.DocumentDictionary.DocsCount
+	if D == 0 {
+		return 0
+	}
+	
+	d, ok := service.Storage.WordDictionary.IdToNumDocs[word_id]
+	if !ok {
+		d = 1
+	}
+
+	return float32(math.Log(float64(D) / float64(d)))
+}
+
+func (service *IndexService) searchInTier(words []string, tier int) ([]string) {
+	docScores := make(map[int]float32, 0)
+
+	for _, word := range words {
+
+		list := service.Storage.ChampStorage.Get(word, tier)
+		if list == nil {
+			// fmt.Println("List is nil")
+			continue
+		}
+
+		idf := service.getIDF(word)
+
+		for _, elem := range list.Data {
+			tf := elem.Score
+
+			_, ok := docScores[elem.DocID]
+			if !ok {
+				docScores[elem.DocID] = 0
+			}
+			// fmt.Println("TF: ", tf, " IDF: ", idf, " ID: ", elem.DocID)
+			docScores[elem.DocID] += tf * idf
+		}
+	}
+
+	list := domain.NewChampionList("", tier)
+	docIDs := make([]int, 0)
+	scores := make([]float32, 0)
+	for docID, score := range docScores {
+		docIDs = append(docIDs, docID)
+		scores = append(scores, score)
+	}
+
+	list.AddMany(docIDs, scores)
+
+	results := make([]string, 0)
+	for _, elem := range list.Data {
+		// fmt.Println(elem.DocID, elem.Score)
+		docID := elem.DocID
+		path, ok := service.Storage.DocumentDictionary.GetPath(docID)
+		if ok {
+			results = append(results, path)
+		}
+	}
+
+	return results
+}
+
+func (service *IndexService) GetRangeByTFIDF(query string, k int) ([]string, error) {
+	words := strings.Fields(query)
+	if len(words) == 0 {
+		return []string{}, nil
+	}
+	wordIDs := make([]string, 0)
+	for _, word := range words {
+		tokenized := service.Tokenizer.Tokenize(word)
+		if len(tokenized) == 0 {
+			continue
+		}
+
+		raw_word := tokenized[0]
+        word_id, ok := service.Storage.WordDictionary.GetId(raw_word)
+		if !ok {
+			continue
+		}
+
+		wordIDs = append(wordIDs, word_id)
+	}
+
+	for tier := 1; tier <= 3; tier++ {
+		res := service.searchInTier(wordIDs, tier)
+
+		if len(res) >= k {
+			return res[:k], nil
+		}
+	}
+
+	res := service.searchInTier(wordIDs, 0)
+
+	if len(res) >= k {
+		return res[:k], nil
+	}
+	return res, nil
 }

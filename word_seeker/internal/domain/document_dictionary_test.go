@@ -27,6 +27,20 @@ func TestDocDictInsertGetPath(t *testing.T) {
 	assert.Equal(t, "doc2.txt", path)
 }
 
+func TestDocDictInsertGetLength(t *testing.T) {
+	d := domain.NewDocDict()
+	id1, _ := d.InsertPath("doc1.txt")
+	assert.Equal(t, 1, len(d.IdToPath))
+
+	_, ok := d.GetLength(id1)
+	assert.False(t, ok)
+
+	d.InsertLength(id1, 2)
+	len, ok := d.GetLength(id1)
+	assert.True(t, ok)
+	assert.Equal(t, 2, len)
+}
+
 func TestDocDictFile(t *testing.T) {
 	dir := t.TempDir()
     

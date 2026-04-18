@@ -1,14 +1,16 @@
 package domain
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
-	"encoding/json"
 )
 
 type WordDict struct {
 	WordToId map[string]string `json:"word_to_id"`
 	IdToWord map[string]string `json:"id_to_word"`
+	IdToNumDocs map[string]int `json:"id_to_num_docs"`
 	Generator *IdGenerator `json:"generator"`
 }
 
@@ -16,6 +18,7 @@ func NewWordDict() *WordDict {
 	return &WordDict{
 		WordToId: make(map[string]string),
 		IdToWord: make(map[string]string),
+		IdToNumDocs: make(map[string]int),
 		Generator: NewIdGenerator(),
 	}
 }
@@ -76,6 +79,26 @@ func (dict *WordDict) InsertWord(word string) bool {
 	id := dict.Generator.GetIdString()
 	dict.IdToWord[id] = word
 	dict.WordToId[word] = id
+	dict.IdToNumDocs[id] = 0
 
 	return true
+}
+
+func (dict *WordDict) AddDocToWord(id string) error {
+	_, ok := dict.IdToNumDocs[id]
+	if !ok {
+		return fmt.Errorf("No such word id: %v", id)
+	}
+
+	dict.IdToNumDocs[id]++
+	return nil
+}
+
+func (dict *WordDict) GetDocsCount(id string) (int, error) {
+	_, ok := dict.IdToNumDocs[id]
+	if !ok {
+		return 0, fmt.Errorf("No such word id: %v", id)
+	}
+
+	return dict.IdToNumDocs[id], nil	
 }
