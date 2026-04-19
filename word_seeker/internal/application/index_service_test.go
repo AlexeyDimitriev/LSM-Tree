@@ -473,3 +473,110 @@ func TestTFIDFRankingPersistence(t *testing.T) {
     assert.Equal(t, doc1_path, results[0])
     assert.Equal(t, doc2_path, results[1])
 }
+
+func TestVSMRankingBasic(t *testing.T) {
+    dir := t.TempDir()
+    service := application.NewIndexService(dir, "english")
+
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    err := os.WriteFile(doc1_path, []byte("apple apple other word test"), 0644)
+    assert.NoError(t, err)
+
+    doc2_content := "apple apple " + strings.Repeat("unique ", 98)
+    doc2_path := filepath.Join(dir, "doc2.txt")
+    err = os.WriteFile(doc2_path, []byte(doc2_content), 0644)
+    assert.NoError(t, err)
+
+    for i := 0; i < 10; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("no_apple_%d.txt", i))
+        os.WriteFile(path, []byte(strings.Repeat("unique ", 50)), 0644)
+        service.AddDocument(path, "", "")
+    }
+    
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+    defer service.Close()
+
+    results, err := service.GetRangeByVSM("apple", 10)
+    assert.NoError(t, err)
+    assert.Len(t, results, 2)
+    assert.Equal(t, doc1_path, results[0])
+    assert.Equal(t, doc2_path, results[1])
+}
+
+func TestVSMRankingMultiTerm(t *testing.T) {
+    dir := t.TempDir()
+    service := application.NewIndexService(dir, "english")
+
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    err := os.WriteFile(doc1_path, []byte("apple tree other"), 0644)
+    assert.NoError(t, err)
+
+    doc2_path := filepath.Join(dir, "doc2.txt")
+    err = os.WriteFile(doc2_path, []byte("apple other words"), 0644)
+    assert.NoError(t, err)
+
+    for i := 0; i < 10; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("no_terms_%d.txt", i))
+        os.WriteFile(path, []byte(strings.Repeat("unique ", 50)), 0644)
+        service.AddDocument(path, "", "")
+    }
+    
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+    defer service.Close()
+
+    results, err := service.GetRangeByVSM("apple tree", 10)
+    assert.NoError(t, err)
+    assert.Len(t, results, 2)
+    assert.Equal(t, doc1_path, results[0])
+    assert.Equal(t, doc2_path, results[1])
+}
+
+func TestVSMRankingPersistence(t *testing.T) {
+    dir := t.TempDir()
+    
+    doc_path := filepath.Join(dir, "doc.txt")
+    err := os.WriteFile(doc_path, []byte("apple tree sun"), 0644)
+    assert.NoError(t, err)
+
+    service := application.NewIndexService(dir, "english")
+    assert.NoError(t, service.AddDocument(doc_path, "", ""))
+    service.Close()
+
+    restored := application.OpenIndexService(dir)
+    assert.NotNil(t, restored)
+    defer restored.Close()
+
+    results, err := restored.GetRangeByVSM("apple", 10)
+    assert.NoError(t, err)
+    assert.Contains(t, results, doc_path)
+}
+
+func TestVSM_vs_TFIDF(t *testing.T) {
+    dir := t.TempDir()
+    service := application.NewIndexService(dir, "english")
+
+    doc1_path := filepath.Join(dir, "doc1.txt")
+    err := os.WriteFile(doc1_path, []byte("apple apple other"), 0644)
+    assert.NoError(t, err)
+
+    doc2_content := "apple apple " + strings.Repeat("unique ", 50)
+    doc2_path := filepath.Join(dir, "doc2.txt")
+    err = os.WriteFile(doc2_path, []byte(doc2_content), 0644)
+    assert.NoError(t, err)
+
+    for i := 0; i < 10; i++ {
+        path := filepath.Join(dir, fmt.Sprintf("no_apple_%d.txt", i))
+        os.WriteFile(path, []byte(strings.Repeat("unique ", 50)), 0644)
+        service.AddDocument(path, "", "")
+    }
+    
+    assert.NoError(t, service.AddDocument(doc1_path, "", ""))
+    assert.NoError(t, service.AddDocument(doc2_path, "", ""))
+    defer service.Close()
+
+    vsm_results, _ := service.GetRangeByVSM("apple", 10)
+
+    assert.Equal(t, doc1_path, vsm_results[0])
+}

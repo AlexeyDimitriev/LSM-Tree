@@ -286,11 +286,10 @@ func (service *IndexService) getIDF(word_id string) float32 {
 	return float32(math.Log(float64(D) / float64(d)))
 }
 
-func (service *IndexService) searchInTier(words []string, tier int) ([]string) {
+func (service *IndexService) searchInTierTFIDF(words []string, tier int) ([]string) {
 	docScores := make(map[int]float32, 0)
 
 	for _, word := range words {
-
 		list := service.Storage.ChampStorage.Get(word, tier)
 		if list == nil {
 			// fmt.Println("List is nil")
@@ -356,14 +355,124 @@ func (service *IndexService) GetRangeByTFIDF(query string, k int) ([]string, err
 	}
 
 	for tier := 1; tier <= 3; tier++ {
-		res := service.searchInTier(wordIDs, tier)
+		res := service.searchInTierTFIDF(wordIDs, tier)
 
 		if len(res) >= k {
 			return res[:k], nil
 		}
 	}
 
-	res := service.searchInTier(wordIDs, 0)
+	res := service.searchInTierTFIDF(wordIDs, 0)
+
+	if len(res) >= k {
+		return res[:k], nil
+	}
+	return res, nil
+}
+
+func (service *IndexService) getQueryNorm(wordIDs []string) float32 {
+	if len(wordIDs) == 0 {
+		return 1
+	}
+
+	queryNormSquared := float64(0)
+	for _, wordID := range wordIDs {
+		idf := float64(service.getIDF(wordID))
+		tf := float64(1) / float64(len(wordIDs))
+		queryNormSquared += tf * idf * tf * idf
+	}
+
+	return float32(math.Sqrt(float64(queryNormSquared)))
+}
+
+func (service *IndexService) searchInTierVSM(words []string, tier int, queryNorm float32) []string {
+	dotProducts := make(map[int]float32, 0)
+	docNormSquared := make(map[int]float32, 0)
+
+	for _, word := range words {
+		list := service.Storage.ChampStorage.Get(word, tier)
+		if list == nil {
+			continue
+		}
+
+		idf := service.getIDF(word)
+		queryTF := float32(1) / float32(len(words))
+
+		for _, elem := range list.Data {
+			tf := elem.Score
+
+			_, ok := dotProducts[elem.DocID]
+			if !ok {
+				dotProducts[elem.DocID] = 0
+			}
+			dotProducts[elem.DocID] += tf * idf * queryTF * idf
+
+			_, ok = docNormSquared[elem.DocID]
+			if !ok {
+				docNormSquared[elem.DocID] = 0
+			}
+			docNormSquared[elem.DocID] += tf * idf * tf * idf
+		}
+	}
+
+	scoresMap := make(map[int]float32, 0)
+	for docID, dotProduct := range dotProducts {
+		docNorm := float32(math.Sqrt(float64(docNormSquared[docID])))
+		scoresMap[docID] = dotProduct / (docNorm * queryNorm)
+	}
+
+	list := domain.NewChampionList("", tier)
+	docIDs := make([]int, 0)
+	scores := make([]float32, 0)
+	for docID, _ := range dotProducts {
+		docIDs = append(docIDs, docID)
+		scores = append(scores, scoresMap[docID])
+	}
+
+	list.AddMany(docIDs, scores)
+
+	results := make([]string, 0)
+	for _, elem := range list.Data {
+		docID := elem.DocID
+		path, ok := service.Storage.DocumentDictionary.GetPath(docID)
+		if ok {
+			results = append(results, path)
+		}
+	}
+
+	return results
+}
+
+func (service *IndexService) GetRangeByVSM(query string, k int) ([]string, error) {
+	words := strings.Fields(query)
+	if len(words) == 0 {
+		return []string{}, nil
+	}
+	wordIDs := make([]string, 0)
+	for _, word := range words {
+		tokenized := service.Tokenizer.Tokenize(word)
+		if len(tokenized) == 0 {
+			continue
+		}
+
+		raw_word := tokenized[0]
+        word_id, ok := service.Storage.WordDictionary.GetId(raw_word)
+		if !ok {
+			continue
+		}
+
+		wordIDs = append(wordIDs, word_id)
+	}
+
+	for tier := 1; tier <= 3; tier++ {
+		res := service.searchInTierVSM(wordIDs, tier, service.getQueryNorm(wordIDs))
+
+		if len(res) >= k {
+			return res[:k], nil
+		}
+	}
+
+	res := service.searchInTierVSM(wordIDs, 0, service.getQueryNorm(wordIDs))
 
 	if len(res) >= k {
 		return res[:k], nil
